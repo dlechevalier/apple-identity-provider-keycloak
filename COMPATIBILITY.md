@@ -8,12 +8,25 @@ This matrix tracks which SPI version to use for each Keycloak version.
 
 ---
 
-## SPI 2.0.0 (current)
+## SPI 2.1.0 (current)
+
+**Minimum Keycloak: 26.7.0** — overrides `exchangeExternalImpl`, introduced in KC 26.7.0
+(renamed from `exchangeExternalTokenV1Impl`).
+
+| Keycloak | Verification | Notes |
+|---|---|---|
+| 26.8.3 | ✅ CI — unit + integration tests | Default build version |
+| 26.7.3 | ✅ CI — unit + integration tests | |
+| 26.6.x and earlier | ❌ Broken | `exchangeExternalImpl` not in KC API: use SPI 2.0.0 |
+
+---
+
+## SPI 2.0.0
 
 **Minimum Keycloak: 26.5.0** — uses `UserAuthenticationIdentityProvider.AuthenticationCallback`
 introduced in KC 26.5.0.
 
-Versions from KC 26.6.0 onwards are tested automatically by the
+Up to SPI 2.0.0, versions from KC 26.6.0 onwards were tested automatically by the
 [Integration Test CI](.github/workflows/integration-test.yml) on every PR.
 
 | Keycloak | Verification | Notes |

@@ -3,6 +3,38 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.1.0] - 2026-12-16
+
+> **Minimum Keycloak version raised to 26.7.0.**
+> Keycloak 26.7 renamed `exchangeExternalTokenV1Impl` to `exchangeExternalImpl`. With SPI 2.0.0 on
+> KC >= 26.7, the Apple-specific token exchange was never called: Keycloak used its generic OIDC
+> token exchange instead. If you are on KC < 26.7, stay on 2.0.0.
+
+Merges upstream klausbetz 1.18.0.
+
+### Changed
+- Minimum supported Keycloak version is now **26.7.0**; built and tested against KC 26.8.3 by default,
+  integration test CI on KC 26.7.3 and 26.8.3
+- The Apple token exchange override is active again on KC >= 26.7: `apple-authz-code` subject tokens,
+  `app_identifier`, `app_redirect_uri` and `user_profile` are handled by this provider again
+
+### Security
+- Token-exchange account linking only uses an email that is in the validated Apple ID token **and**
+  verified by Apple; an email sent in `user_profile` is never used for linking (upstream 1.18.0)
+
+### Fixed
+- Token exchange override renamed to `exchangeExternalImpl` (KC 26.7+, upstream #121)
+- A vault expression in the client secret (p8 key) is resolved before signing the client secret JWT
+  (upstream #124)
+- Stale first-broker-login context is removed from the authentication session when the Apple identity
+  is already linked to a user (upstream 1.18.0)
+
+### Added
+- `urn:ietf:params:oauth:token-type:jwt` is accepted as subject token type for Apple ID tokens
+  (upstream 1.18.0)
+- Token requests to Apple are retried up to 3 times on connection failures before any response
+  (`NoHttpResponseException`, `ConnectException`) (upstream 1.18.0)
+
 ## [2.0.0] - 2026-04-28
 
 > **Minimum Keycloak version raised to 26.5.0.**
