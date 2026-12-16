@@ -79,8 +79,11 @@ public class AppleIdentityProvider extends OIDCIdentityProvider
     return (AppleIdentityProviderConfig) super.getConfig();
   }
 
+  // Keycloak 26.7 renamed exchangeExternalTokenV1Impl to exchangeExternalImpl. Under the old name
+  // the
+  // override was never called and Keycloak fell back to the generic OIDC token exchange.
   @Override
-  protected BrokeredIdentityContext exchangeExternalTokenV1Impl(
+  protected BrokeredIdentityContext exchangeExternalImpl(
       EventBuilder event, MultivaluedMap<String, String> params) {
     TokenExchangeParams exchangeParams = new TokenExchangeParams(params);
     if (exchangeParams.getSubjectToken() == null) {
@@ -100,7 +103,7 @@ public class AppleIdentityProvider extends OIDCIdentityProvider
         appIdentifier, tokenType, exchangeParams.getUserJson() != null ? "yes" : "no");
 
     BrokeredIdentityContext context;
-    if (OAuth2Constants.ID_TOKEN_TYPE.equals(tokenType)) {
+    if (exchangeParams.isIdToken()) {
       context = validateAppleIdToken(event, exchangeParams.getSubjectToken());
       if (exchangeParams.getUserJson() != null) {
         context = handleUserJson(context, exchangeParams.getUserJson());
@@ -134,6 +137,15 @@ public class AppleIdentityProvider extends OIDCIdentityProvider
     String email = context.getEmail();
     if (email == null || email.isBlank()) {
       logger.debugf("Auto-link skipped for subject=%s: no email in context", context.getId());
+      return;
+    }
+
+    Object validatedIdToken = context.getContextData().get(VALIDATED_ID_TOKEN);
+    if (!AppleAccountLinking.isVerifiedTokenEmail(
+        validatedIdToken instanceof JsonWebToken token ? token : null, email)) {
+      logger.infof(
+          "Auto-link skipped for subject=%s: email is not a verified email from the Apple ID token",
+          context.getId());
       return;
     }
 
@@ -215,13 +227,16 @@ public class AppleIdentityProvider extends OIDCIdentityProvider
 
   public synchronized void prepareClientSecret(String clientId) {
     if (!isValidSecret(getConfig().getClientSecret())) {
-      getConfig()
-          .setClientSecret(
-              generateJWS(
-                  getConfig().getClientSecret(),
-                  getConfig().getKeyId(),
-                  getConfig().getTeamId(),
-                  clientId));
+      try (VaultStringSecret p8Content =
+          session.vault().getStringSecret(getConfig().getClientSecret())) {
+        getConfig()
+            .setClientSecret(
+                generateJWS(
+                    p8Content.get().orElse(getConfig().getClientSecret()),
+                    getConfig().getKeyId(),
+                    getConfig().getTeamId(),
+                    clientId));
+      }
     }
   }
 
@@ -233,7 +248,8 @@ public class AppleIdentityProvider extends OIDCIdentityProvider
       String redirectUri)
       throws IOException {
     SimpleHttp.Response response =
-        generateTokenRequest(authorizationCode, clientId, redirectUri).asResponse();
+        AppleRequestRetry.execute(
+            () -> generateTokenRequest(authorizationCode, clientId, redirectUri).asResponse());
 
     if (response.getStatus() > 299) {
       logger.warn(
