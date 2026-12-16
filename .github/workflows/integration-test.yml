@@ -14,9 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         keycloak-version:
-          # Integration tests require KC 26.6.0+ (dependencyCurrentProject() API).
-          # Compatibility with KC 26.0–26.5 is verified manually — see COMPATIBILITY.md.
-          - "26.6.1"
+          # SPI 2.1.0+ requires KC 26.7.0+ (exchangeExternalImpl). Older KC: SPI 2.0.0, see COMPATIBILITY.md.
+          - "26.7.3"
+          - "26.8.3"
 
     name: KC ${{ matrix.keycloak-version }}
 
