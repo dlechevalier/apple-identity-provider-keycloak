@@ -35,15 +35,17 @@ upgrade.
 Since this package implements internal Keycloak SPIs, there's a chance this extension breaks with a new major version of Keycloak.
 
 See [COMPATIBILITY.md](COMPATIBILITY.md) for the detailed, up-to-date compatibility matrix.
-Versions from KC 26.6.0 onwards are verified automatically by the integration test CI on every PR.
+KC 26.7.3 and 26.8.3 are verified automatically by the integration test CI on every PR.
 Older versions are verified manually.
 
 **Which SPI version to use:**
 
 | Keycloak Version | SPI Version | Notes |
 |---|---|---|
-| `>= 26.5.0` | `2.0.0` | ✅ This fork — CI-verified on KC 26.6+ |
-| `>= 26.5.0` | `1.17.0` | Last upstream klausbetz release |
+| `>= 26.7.0` | `2.1.0` | ✅ This fork — CI-verified on KC 26.7.3 and 26.8.3 |
+| `26.5.0 – 26.6.x` | `2.0.0` | This fork. On KC >= 26.7 its Apple token exchange is never called |
+| `>= 26.7.0` | `1.18.0` | Last upstream klausbetz release |
+| `26.5.0 – 26.6.x` | `1.17.0` | |
 | `26.3.0 – 26.4.x` | `1.15.0 – 1.16.0` | |
 | `25.0.0 – 26.2.x` | `1.13.0 – 1.14.0` | |
 | `23.0.0 – 24.0.x` | `1.9.0 – 1.12.0` | |

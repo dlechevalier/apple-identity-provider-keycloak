@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.keycloak.OAuthErrorException;
+import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
 import org.keycloak.broker.provider.UserAuthenticationIdentityProvider;
 import org.keycloak.common.util.Base64Url;
@@ -18,6 +19,8 @@ import org.keycloak.models.KeycloakContext;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.KeycloakUriInfo;
 import org.keycloak.models.RealmModel;
+import org.keycloak.models.UserModel;
+import org.keycloak.models.UserProvider;
 import org.keycloak.services.ErrorPage;
 import org.keycloak.sessions.AuthenticationSessionModel;
 import org.mockito.Mock;
@@ -215,7 +218,58 @@ class AppleIdentityProviderEndpointTest {
     }
   }
 
+  // ========== Stale first-broker-login context ==========
+
+  @Test
+  void clearStaleContext_appleIdentityAlreadyLinked_removesFirstBrokerLoginNotes() {
+    UserProvider users = mock(UserProvider.class);
+    when(session.users()).thenReturn(users);
+    when(users.getUserByFederatedIdentity(eq(realm), any())).thenReturn(mock(UserModel.class));
+    withPendingFirstBrokerContext("apple");
+
+    endpoint.clearStaleFirstBrokerLoginContext(authSession, appleIdentity());
+
+    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.NESTED_FIRST_BROKER_CONTEXT);
+    verify(authSession).removeAuthNote(AbstractIdpAuthenticator.FIRST_BROKER_LOGIN_SUCCESS);
+  }
+
+  @Test
+  void clearStaleContext_appleIdentityNotLinked_keepsFirstBrokerLoginNotes() {
+    UserProvider users = mock(UserProvider.class);
+    when(session.users()).thenReturn(users);
+    when(users.getUserByFederatedIdentity(eq(realm), any())).thenReturn(null);
+    withPendingFirstBrokerContext("apple");
+
+    endpoint.clearStaleFirstBrokerLoginContext(authSession, appleIdentity());
+
+    verify(authSession, never()).removeAuthNote(anyString());
+  }
+
+  @Test
+  void clearStaleContext_pendingContextFromAnotherProvider_isLeftUntouched() {
+    withPendingFirstBrokerContext("google");
+
+    endpoint.clearStaleFirstBrokerLoginContext(authSession, appleIdentity());
+
+    verify(session, never()).users();
+    verify(authSession, never()).removeAuthNote(anyString());
+  }
+
   // ========== Helpers ==========
+
+  private void withPendingFirstBrokerContext(String identityProviderId) {
+    when(authSession.getRealm()).thenReturn(realm);
+    when(authSession.getAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE))
+        .thenReturn("{\"identityProviderId\":\"" + identityProviderId + "\"}");
+  }
+
+  private BrokeredIdentityContext appleIdentity() {
+    BrokeredIdentityContext identity = mock(BrokeredIdentityContext.class);
+    lenient().when(identity.getId()).thenReturn("apple-sub-123");
+    lenient().when(identity.getUsername()).thenReturn("apple-user");
+    return identity;
+  }
 
   private String createValidState() {
     String encodedClientId = Base64Url.encode("client".getBytes(StandardCharsets.UTF_8));

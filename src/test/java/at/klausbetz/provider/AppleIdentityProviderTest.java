@@ -12,12 +12,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.keycloak.OAuth2Constants;
+import org.keycloak.broker.oidc.OIDCIdentityProvider;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
 import org.keycloak.broker.provider.IdentityBrokerException;
 import org.keycloak.events.Errors;
 import org.keycloak.events.EventBuilder;
 import org.keycloak.models.*;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
+import org.keycloak.representations.IDToken;
 import org.keycloak.representations.JsonWebToken;
 import org.keycloak.services.ErrorResponseException;
 import org.mockito.Mock;
@@ -321,7 +323,7 @@ class AppleIdentityProviderTest {
     }
   }
 
-  // ========== exchangeExternalTokenV1Impl tests ==========
+  // ========== exchangeExternalImpl tests ==========
 
   @Nested
   class ExchangeExternalTokenTests {
@@ -332,8 +334,7 @@ class AppleIdentityProviderTest {
 
       ErrorResponseException ex =
           assertThrows(
-              ErrorResponseException.class,
-              () -> provider.exchangeExternalTokenV1Impl(event, params));
+              ErrorResponseException.class, () -> provider.exchangeExternalImpl(event, params));
 
       assertEquals(400, ex.getResponse().getStatus());
       verify(event).error(Errors.INVALID_TOKEN);
@@ -347,8 +348,7 @@ class AppleIdentityProviderTest {
 
       ErrorResponseException ex =
           assertThrows(
-              ErrorResponseException.class,
-              () -> provider.exchangeExternalTokenV1Impl(event, params));
+              ErrorResponseException.class, () -> provider.exchangeExternalImpl(event, params));
 
       assertEquals(400, ex.getResponse().getStatus());
       verify(event).error(Errors.INVALID_TOKEN_TYPE);
@@ -400,6 +400,7 @@ class AppleIdentityProviderTest {
     void noExistingUser_doesNotLink() throws Exception {
       BrokeredIdentityContext context = createContext();
       context.setEmail("unknown@example.com");
+      withValidatedIdToken(context, "unknown@example.com", true);
       when(userProvider.getUserByEmail(realm, "unknown@example.com")).thenReturn(null);
 
       invokeAutoLinkIfPossible(context);
@@ -411,6 +412,7 @@ class AppleIdentityProviderTest {
     void alreadyLinked_doesNotAddNewLink() throws Exception {
       BrokeredIdentityContext context = createContext();
       context.setEmail("linked@example.com");
+      withValidatedIdToken(context, "linked@example.com", true);
       UserModel existingUser = mock(UserModel.class);
       FederatedIdentityModel existingLink = mock(FederatedIdentityModel.class);
       when(userProvider.getUserByEmail(realm, "linked@example.com")).thenReturn(existingUser);
@@ -428,6 +430,7 @@ class AppleIdentityProviderTest {
       context.setId("apple-sub-123");
       context.setUsername("appleuser");
       context.setEmail("user@example.com");
+      withValidatedIdToken(context, "user@example.com", true);
       UserModel existingUser = mock(UserModel.class);
       when(userProvider.getUserByEmail(realm, "user@example.com")).thenReturn(existingUser);
       when(userProvider.getFederatedIdentity(realm, existingUser, "apple")).thenReturn(null);
@@ -436,6 +439,51 @@ class AppleIdentityProviderTest {
 
       verify(userProvider)
           .addFederatedIdentity(eq(realm), eq(existingUser), any(FederatedIdentityModel.class));
+    }
+
+    @Test
+    void unverifiedEmailInIdToken_doesNotQueryUsers() throws Exception {
+      BrokeredIdentityContext context = createContext();
+      context.setEmail("user@example.com");
+      withValidatedIdToken(context, "user@example.com", false);
+
+      invokeAutoLinkIfPossible(context);
+
+      verifyNoInteractions(userProvider);
+    }
+
+    @Test
+    void emailOnlyFromUserProfile_doesNotQueryUsers() throws Exception {
+      // Apple ID token without email: the email came from the client-supplied user_profile JSON
+      BrokeredIdentityContext context = createContext();
+      context.setEmail("user@example.com");
+      withValidatedIdToken(context, null, null);
+
+      invokeAutoLinkIfPossible(context);
+
+      verifyNoInteractions(userProvider);
+    }
+
+    @Test
+    void emailDifferentFromIdToken_doesNotQueryUsers() throws Exception {
+      BrokeredIdentityContext context = createContext();
+      context.setEmail("user@example.com");
+      withValidatedIdToken(context, "other@example.com", true);
+
+      invokeAutoLinkIfPossible(context);
+
+      verifyNoInteractions(userProvider);
+    }
+
+    @Test
+    void noValidatedIdToken_doesNotQueryUsers() throws Exception {
+      // authorization-code exchange: no validated ID token in the context data
+      BrokeredIdentityContext context = createContext();
+      context.setEmail("user@example.com");
+
+      invokeAutoLinkIfPossible(context);
+
+      verifyNoInteractions(userProvider);
     }
   }
 
@@ -606,5 +654,17 @@ class AppleIdentityProviderTest {
 
   private BrokeredIdentityContext createContext() {
     return new BrokeredIdentityContext("test-id", idpModel);
+  }
+
+  private static void withValidatedIdToken(
+      BrokeredIdentityContext context, String email, Boolean emailVerified) {
+    JsonWebToken token = new JsonWebToken();
+    if (email != null) {
+      token.setOtherClaims(IDToken.EMAIL, email);
+    }
+    if (emailVerified != null) {
+      token.setOtherClaims(IDToken.EMAIL_VERIFIED, emailVerified);
+    }
+    context.getContextData().put(OIDCIdentityProvider.VALIDATED_ID_TOKEN, token);
   }
 }

@@ -1,10 +1,13 @@
 package at.klausbetz.provider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.ws.rs.core.MultivaluedMap;
 import org.junit.jupiter.api.Test;
+import org.keycloak.OAuth2Constants;
 
 class TokenExchangeParamsTest {
 
@@ -166,5 +169,33 @@ class TokenExchangeParamsTest {
     TokenExchangeParams exchangeParams = new TokenExchangeParams(params);
 
     assertNull(exchangeParams.getAppRedirectUri());
+  }
+
+  @Test
+  void givenIdTokenOrJwtTokenType_whenCreatingTokenExchangeParams_thenTreatedAsIdToken() {
+    assertTrue(
+        new TokenExchangeParams(
+                new MultivaluedMapBuilder()
+                    .subjectToken("appleIdToken")
+                    .subjectTokenType(OAuth2Constants.ID_TOKEN_TYPE)
+                    .build())
+            .isIdToken());
+    assertTrue(
+        new TokenExchangeParams(
+                new MultivaluedMapBuilder()
+                    .subjectToken("appleIdToken")
+                    .subjectTokenType(OAuth2Constants.JWT_TOKEN_TYPE)
+                    .build())
+            .isIdToken());
+    assertFalse(
+        new TokenExchangeParams(new MultivaluedMapBuilder().subjectToken("appleAuthzCode").build())
+            .isIdToken());
+    assertFalse(
+        new TokenExchangeParams(
+                new MultivaluedMapBuilder()
+                    .subjectToken("token")
+                    .subjectTokenType(OAuth2Constants.ACCESS_TOKEN_TYPE)
+                    .build())
+            .isIdToken());
   }
 }

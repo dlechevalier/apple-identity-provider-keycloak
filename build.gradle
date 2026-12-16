@@ -6,13 +6,13 @@ plugins {
 }
 
 group 'at.klausbetz'
-version '2.0.0'
+version '2.1.0'
 java.sourceCompatibility = JavaVersion.VERSION_21
 
 ext {
-    // Override with -PkcVersion=26.7.0 to test against a different KC release.
-    // Note: integration tests require KC 26.6.0+ (dependencyCurrentProject() API).
-    keycloakVersion = project.hasProperty('kcVersion') ? project.getProperty('kcVersion') : '26.6.1'
+    // Override with -PkcVersion=<version> to test against a different KC release.
+    // Minimum KC 26.7.0: the token exchange override is exchangeExternalImpl (renamed in KC 26.7).
+    keycloakVersion = project.hasProperty('kcVersion') ? project.getProperty('kcVersion') : '26.8.3'
 }
 
 repositories {
